@@ -4,6 +4,8 @@
 
 **العب الآن:** https://azz-11.github.io/thumb-war/
 
+<p align="center"><img src="logo.jpg" width="220" alt="شعار تحدي الإبهام"></p>
+
 ![تحدي الإبهام](og.jpg)
 
 ## طريقة اللعب
