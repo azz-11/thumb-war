@@ -138,6 +138,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-o
     <div class="code" id="code">-----</div>
     <button class="btn" id="bCopy">نسخ الدعوة</button>
     <div class="status" id="lst" role="status">بانتظار دخول المنافس…</div>
+    <p class="sub" id="lhint" style="font-size:14px;margin:8px 0 0">مهم: خلّ صفحة اللعبة مفتوحة لين يدخل صديقك — وإذا طلعت ترسل الدعوة ارجع لها. ولازم تفتحون نفس الرابط.</p>
     <button class="btn ghost" id="bBack">رجوع</button>
   </div></div>
 
@@ -254,19 +255,41 @@ let room=null,R=null,code='',myPeer=null,hadHost=false,sendT=0,lastIn='';
 /* Inside Claude the platform's room carries play; anywhere else (e.g. GitHub Pages) a PeerJS data channel stands in, with the same presence/onPeers shape. */
 const IN_CLAUDE=!!(window.claude&&window.claude.use);let NET_ROLE='h';
 function loadPeerJS(){return new Promise((ok,no)=>{if(window.Peer)return ok();const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=()=>ok();sc.onerror=()=>no(new Error('load'));document.head.append(sc)})}
-function peerRoom(name,role){return new Promise(async(ok,no)=>{try{await loadPeerJS()}catch(e){return no(e)}
- const hostId='thumbwar-'+name,mine={},remote=new Map(),subs=new Set(),conns=new Set();let me2=null,done=false;
+const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
+const netErr=k=>{const e=new Error(k);e.tw=k;return e};
+/* host: keeps its room id alive through app switches (iOS drops the signalling socket when the page is hidden); guest: retries while the host reconnects */
+function peerRoom(name,role,onSt){return new Promise(async(ok,no)=>{try{await loadPeerJS()}catch(e){return no(netErr('server'))}
+ const hostId='thumbwar-'+name,mine={},remote=new Map(),subs=new Set(),conns=new Set(),po=Object.assign({config:{iceServers:ICE}},window.TW_PEER_OPTS||{});
+ let me2=null,done=false,dead=false,pr=null,iceT=0,attempt=0,stLast='';
+ const st=s=>{if(s!==stLast){stLast=s;try{onSt&&onSt(s)}catch(e){}}};
  const peers=()=>[{peer:me2||'me',sameTab:true,isMe:true,presence:Object.assign({},mine)},...[...remote].map(([k,v])=>({peer:k,sameTab:false,isMe:false,presence:v||{}}))];
  const emit=()=>{const ps=peers();for(const f of subs)try{f({peers:ps})}catch(e){}};
  const send=()=>{for(const c of conns)if(c.open)try{c.send({p:mine})}catch(e){}};
- const wire=c=>{conns.add(c);c.on('open',()=>{remote.set(c.peer,remote.get(c.peer)||{});send();emit();if(!done&&role==='g'){done=true;ok(api)}});c.on('data',d=>{if(d&&typeof d==='object'&&d.p&&typeof d.p==='object'){remote.set(c.peer,d.p);emit()}});c.on('close',()=>{conns.delete(c);remote.delete(c.peer);emit()});c.on('error',()=>{})};
- const po=window.TW_PEER_OPTS||{},pr=role==='h'?new Peer(hostId,po):new Peer(po);
- const api={presence(patch){for(const k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k]}send();return Promise.resolve()},onPeers(f){subs.add(f);setTimeout(()=>f({peers:peers()}),0);return()=>subs.delete(f)},peers,leave(){try{pr.destroy()}catch(e){}subs.clear();return Promise.resolve()}};
- pr.on('open',id=>{me2=id;if(role==='h'){done=true;ok(api)}else wire(pr.connect(hostId,{serialization:'json'}))});
- pr.on('connection',c=>{if(role==='h')wire(c)});
- pr.on('error',e=>{if(!done){done=true;no(e)}});
- setTimeout(()=>{if(!done){done=true;try{pr.destroy()}catch(e){}no(new Error('timeout'))}},15000)})}
-async function getRoom(){if(room)return room;if(IN_CLAUDE){try{room=await window.claude.use('room')}catch(e){room=null}}else room={join:n=>peerRoom(n,NET_ROLE)};return room}
+ const fail=k=>{if(done)return;done=true;dead=true;clearTimeout(iceT);try{pr&&pr.destroy()}catch(e){}off();no(netErr(k))};
+ const wire=c=>{conns.add(c);c.on('open',()=>{remote.set(c.peer,remote.get(c.peer)||{});send();emit();if(!done&&role==='g'){done=true;clearTimeout(iceT);st('ready');ok(api)}});
+  c.on('data',d=>{if(d&&typeof d==='object'&&d.p&&typeof d.p==='object'){remote.set(c.peer,d.p);emit()}});c.on('close',()=>{conns.delete(c);remote.delete(c.peer);emit()});c.on('error',()=>{})};
+ const revive=()=>{if(dead||!pr)return;if(pr.destroyed){make();return}if(pr.disconnected){st('reconnecting');try{pr.reconnect()}catch(e){try{pr.destroy()}catch(_){}make()}}};
+ const onVis=()=>{if(document.visibilityState==='visible')revive()};
+ const off=()=>{document.removeEventListener('visibilitychange',onVis);removeEventListener('online',revive);removeEventListener('pageshow',revive)};
+ document.addEventListener('visibilitychange',onVis);addEventListener('online',revive);addEventListener('pageshow',revive);
+ const tryConnect=()=>{if(done||dead)return;if(!pr||pr.disconnected||pr.destroyed){revive();setTimeout(tryConnect,2000);return}const c=pr.connect(hostId,{serialization:'json',reliable:true});if(!c){setTimeout(tryConnect,2000);return}wire(c);clearTimeout(iceT);iceT=setTimeout(()=>{if(!done&&!c.open)fail('ice')},16000)};
+ function make(){pr=role==='h'?new Peer(hostId,po):new Peer(po);
+  pr.on('open',id=>{me2=id;if(role==='h'){st('ready');if(!done){done=true;ok(api)}}else if(!done)tryConnect()});
+  pr.on('connection',c=>{if(role==='h')wire(c)});
+  pr.on('disconnected',()=>{if(dead)return;st('reconnecting');setTimeout(revive,900)});
+  pr.on('error',e=>{const t=e&&e.type;if(dead)return;
+   if(t==='peer-unavailable'){if(role==='g'&&!done){clearTimeout(iceT);if(++attempt<7){st('searching:'+attempt);setTimeout(tryConnect,2500)}else fail('notfound')}return}
+   if(t==='unavailable-id'){if(!done)fail('taken');else{st('reconnecting');try{pr.destroy()}catch(_){}setTimeout(make,3000)}return}
+   if(t==='browser-incompatible')return fail('browser');
+   if(!done&&role==='g'&&t!=='network'&&t!=='socket-error'&&t!=='socket-closed'&&t!=='disconnected')return fail('server');
+   st('reconnecting');setTimeout(revive,2000)})}
+ const api={presence(patch){for(const k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k]}send();return Promise.resolve()},
+  onPeers(f){subs.add(f);setTimeout(()=>f({peers:peers()}),0);return()=>subs.delete(f)},peers,
+  leave(){dead=true;off();clearTimeout(iceT);try{pr&&pr.destroy()}catch(e){}subs.clear();return Promise.resolve()}};
+ make();setTimeout(()=>{if(!done)fail(role==='g'&&attempt>0?'notfound':'server')},role==='h'?20000:45000)})}
+const NET_MSG={notfound:'ما لقينا الغرفة. تأكد من الرمز، وإن صاحب الغرفة ما زال فاتح صفحة اللعبة على نفس الرابط ولم يقفلها.',ice:'لقينا الغرفة لكن تعذّر وصل الجهازين ببعض. جرّبوا شبكة واي فاي، أو حوّلوا أحدكم من بيانات الجوال إلى واي فاي ثم أعيدوا المحاولة.',server:'تعذّر الوصول لخادم الغرف — تأكد من الإنترنت وجرّب مرة ثانية.',browser:'متصفحك لا يدعم اللعب المباشر — جرّب Safari أو Chrome محدّث.',taken:'الرمز مستخدم، نجرب رمزاً آخر…',not_permitted:'صديقك يحتاج صلاحية على اللعبة في claude.ai — شاركها معه من زر Share، أو العبوا من رابط GitHub.'};
+let NET_ST=null;
+async function getRoom(){if(room)return room;if(IN_CLAUDE){try{room=await window.claude.use('room')}catch(e){room=null}}else room={join:n=>peerRoom(n,NET_ROLE,NET_ST)};return room}
 const enc=s=>({L:LOOK,ph:s.ph,t:+s.t.toFixed(2),rd:s.rd,sc:s.sc,w:s.w,eid:s.eid,e:s.e,gp:s.gp,n:names,p:s.p.map(q=>[+q.x.toFixed(3),q.down?1:0,+q.st.toFixed(2),q.pin,+q.pt.toFixed(2),+q.esc.toFixed(2),q.ex?1:0,+q.en.toFixed(2),+q.stun.toFixed(2),q.blk?1:0,q.ko?1:0])});
 function dec(o){if(!o||!Array.isArray(o.p)||o.p.length!==2)return null;const n=v=>typeof v==='number'&&isFinite(v)?v:0;
  return{ph:String(o.ph),t:n(o.t),rd:n(o.rd),sc:[n(o.sc&&o.sc[0]),n(o.sc&&o.sc[1])],w:n(o.w),eid:n(o.eid),gp:o.gp||null,e:Array.isArray(o.e)?o.e.filter(a=>Array.isArray(a)).map(a=>[n(a[0]),String(a[1]),n(a[2])]):[],n:Array.isArray(o.n)?o.n.map(x=>String(x).slice(0,14)):names,
@@ -276,8 +299,10 @@ async function leave(){if(R){try{await R.leave()}catch(e){}R=null}mode='menu';S=
 function myName(){return($('#nm').value.trim()||'البطل').slice(0,14)}
 $('#bHost').onclick=async()=>{initAudio();const st=$('#mst');st.textContent='جارٍ فتح الغرفة…';const rm=await getRoom();
  if(!rm){st.textContent='اللعب الأونلاين غير متاح هنا — افتح اللعبة من رابطها على claude.ai وأنت مسجّل الدخول.';return}
- code=Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join('');
- try{NET_ROLE='h';R=await rm.join('tw-'+code)}catch(e){st.textContent='تعذّر فتح الغرفة، حاول مرة أخرى.';return}
+ let ok2=false;for(let k=0;k<3&&!ok2;k++){code=Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join('');
+  NET_ST=s2=>{if(!$('#lobby').classList.contains('hide')&&(!S||S.ph==='wait'))$('#lst').textContent=s2==='ready'?'الغرفة جاهزة ✓ — بانتظار دخول المنافس…':'انقطع الاتصال بالخادم… نعيد فتح الغرفة'};
+  try{NET_ROLE='h';R=await rm.join('tw-'+code);ok2=true}catch(e){if(e&&e.tw==='taken')continue;st.textContent=NET_MSG[e&&(e.tw||e.code)]||'تعذّر فتح الغرفة، حاول مرة أخرى.';return}}
+ if(!ok2){st.textContent='تعذّر فتح الغرفة، حاول مرة أخرى.';return}
  st.textContent='';mode='host';me=0;S=null;LOOK=[fixLook(myLook),fixLook(DEF)];names=[myName(),'…'];R.presence({r:'h',n:names[0],lk:myLook});
  $('#code').textContent=code.toUpperCase();$('#lst').textContent='بانتظار دخول المنافس…';try{location.hash='join-'+code}catch(e){}show('lobby');
  R.onPeers(c=>{const gs=c.peers.filter(p=>!p.sameTab&&p.presence&&p.presence.r==='g');
@@ -287,7 +312,8 @@ $('#bHost').onclick=async()=>{initAudio();const st=$('#mst');st.textContent='ج�
   else if(S&&S.ph!=='wait'){S.ph='wait';S.gp=null;$('#lst').textContent='خرج المنافس… بانتظار عودته أو منافس جديد';show('lobby')}})};
 async function join(c){initAudio();const st=$('#mst');c=(c||'').trim().toLowerCase();if(!/^[a-z0-9]{5}$/.test(c)){st.textContent='اكتب رمز الغرفة المكوّن من 5 خانات.';return}
  st.textContent='جارٍ الانضمام…';const rm=await getRoom();if(!rm){st.textContent='اللعب الأونلاين غير متاح هنا — افتح اللعبة من رابطها على claude.ai.';return}
- try{NET_ROLE='g';R=await rm.join('tw-'+c)}catch(e){st.textContent='تعذّر الانضمام، تأكد من الرمز.';return}
+ NET_ST=s2=>{if(/^searching/.test(s2))st.textContent='نبحث عن الغرفة… (محاولة '+s2.split(':')[1]+')';else if(s2==='reconnecting')st.textContent='نعيد الاتصال…'};
+ try{NET_ROLE='g';R=await rm.join('tw-'+c)}catch(e){st.textContent=NET_MSG[e&&(e.tw||e.code)]||'تعذّر الانضمام — تأكد من الرمز وجرّب مرة ثانية.';return}
  mode='guest';me=1;S=null;code=c;st.textContent='';for(const k of['taps','sk','ult'])inp[1][k]=0;LOOK[1]=fixLook(myLook);R.presence({r:'g',n:myName(),lk:myLook,i:[.35,0,0,0,0,0]});
  $('#code').textContent=c.toUpperCase();$('#lst').textContent='تم الاتصال… بانتظار المضيف';show('lobby');
  R.onPeers(ch=>{const mine=ch.peers.find(p=>p.sameTab);if(mine)myPeer=mine.peer;const h=ch.peers.find(p=>!p.sameTab&&p.presence&&p.presence.r==='h');
