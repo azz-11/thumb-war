@@ -53,7 +53,8 @@ header .sp{flex:1}
 {
 const G=[
  {id:'carpet',t:'حرّاس السجادة',d:'احمِ بوابتك بسجادتك الطايرة وصدّ كور النار — آخر حارس يفوز.',n:'٢ – ١٠ لاعبين',c:'#ffd24a'},
- {id:'bombs',t:'قنابل القمة',d:'ارمِ القنابل والصناديق على قمة مثلجة ولا تطيح — آخر واحد صامد يفوز.',n:'٢ – ١٠ لاعبين',c:'#7fd4ff'}];
+ {id:'bombs',t:'قنابل القمة',d:'ارمِ القنابل والصناديق على قمة مثلجة ولا تطيح — آخر واحد صامد يفوز.',n:'٢ – ١٠ لاعبين',c:'#7fd4ff'},
+ {id:'volley',t:'طايرة الرمل',d:'كرة طائرة شاطئية وقت الغروب — صناعة، ساحقة، وصدّ على الشبكة.',n:'حتى ٣ ضد ٣',c:'#ff8a2a'}];
 const row=document.getElementById('row');
 row.innerHTML=G.map(g=>`<a class="card" href="${g.id}/" style="--c:${g.c}"><div class="pic" style="background-image:url(shots/${g.id}.jpg)"><span class="tag">${g.n}</span></div><div class="info"><h2>${g.t}</h2><p>${g.d}</p><span class="go">العب</span></div></a>`).join('')
  +`<div class="card soon" style="--c:#bdb2ee"><div class="pic"><b>؟</b></div><div class="info"><h2>لعبة جديدة</h2><p>قريباً… الألعاب الجاية تنضاف هنا تلقائياً.</p><span class="go">قريباً</span></div></div>`;
