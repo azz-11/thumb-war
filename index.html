@@ -2,12 +2,11 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ملعب الشلّة</title>
-<meta name="claude:search" content="تطبيق ألعاب جماعية عربية أونلاين: شاشة رئيسية تختار منها اللعبة — تحدي الإبهام، حرّاس السجادة، قنابل القمة. العب ضد البوتات أو مع أصحابك برمز غرفة، والشخصيات بوجوهكم. Arabic party games hub.">
-<meta name="description" content="ألعاب جماعية تلعبها مع أصحابك من الجوال: تحدي الإبهام، حرّاس السجادة، قنابل القمة.">
+<meta name="claude:search" content="تطبيق ألعاب جماعية عربية أونلاين: شاشة رئيسية تختار منها اللعبة — حرّاس السجادة، قنابل القمة، والمزيد قريباً. العب ضد البوتات أو مع أصحابك برمز غرفة، والشخصيات بوجوهكم. Arabic party games hub.">
+<meta name="description" content="ألعاب جماعية تلعبها مع أصحابك من الجوال: حرّاس السجادة، قنابل القمة، والمزيد قريباً.">
 <meta property="og:title" content="ملعب الشلّة"><meta property="og:description" content="اختر لعبتك وتحدَّ أصحابك أونلاين"><meta property="og:image" content="https://azz-11.github.io/thumb-war/shots/carpet.jpg"><meta property="og:url" content="https://azz-11.github.io/thumb-war/">
 <meta name="theme-color" content="#0d0a26"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ملعب الشلّة">
 <link rel="icon" href="favicon.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
-<script>{const m=/^#join-([a-z0-9]{5})$/.exec(location.hash);if(m)location.replace('thumb/'+location.hash)}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -46,14 +45,13 @@ header .sp{flex:1}
 @media (prefers-reduced-motion:reduce){.card{transition:none}}
 </style></head><body>
 <div id="stage"><div id="stars"></div>
-<header><img src="logo.jpg" alt=""><div><h1>ملعب الشلّة</h1><p>اختر لعبة وتحدَّ أصحابك — من ٢ إلى ١٠ لاعبين</p></div><span class="sp"></span><button class="ib" id="bInst">📲 ثبّتها على جوالك</button></header>
+<header><img src="icon-192.png" alt=""><div><h1>ملعب الشلّة</h1><p>اختر لعبة وتحدَّ أصحابك — من ٢ إلى ١٠ لاعبين</p></div><span class="sp"></span><button class="ib" id="bInst">📲 ثبّتها على جوالك</button></header>
 <div id="row"></div>
 <div id="tip" role="dialog"><div id="tipT"></div></div>
 </div>
 <script>
 {
 const G=[
- {id:'thumb',t:'تحدي الإبهام',d:'مصارعة الأصابع اللي كبرنا عليها — ثبّت إبهام خصمك ٣ ثوانٍ.',n:'تحدٍّ ثنائي',c:'#ff9a3c'},
  {id:'carpet',t:'حرّاس السجادة',d:'احمِ بوابتك بسجادتك الطايرة وصدّ كور النار — آخر حارس يفوز.',n:'٢ – ١٠ لاعبين',c:'#ffd24a'},
  {id:'bombs',t:'قنابل القمة',d:'ارمِ القنابل والصناديق على قمة مثلجة ولا تطيح — آخر واحد صامد يفوز.',n:'٢ – ١٠ لاعبين',c:'#7fd4ff'}];
 const row=document.getElementById('row');
